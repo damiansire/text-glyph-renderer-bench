@@ -32,7 +32,7 @@ Don't read the second group as part of any comparison.
 
 | Folder | Stack | Category | What it measures |
 |--------|-------|----------|------------------|
-| `poc-1a-web-dom` | Electron + DOM | Web Sandboxed | End-to-end scroll frames vs the 8.33 ms budget. A Node-only baseline path (`benchmarks/synthetic_scroll.js`, no DOM) also emits stats headlessly and is smoke-tested in CI. |
+| `poc-1a-web-dom` | Electron + DOM | Web Sandboxed | End-to-end scroll frames vs the 8.33 ms budget, inside Electron (`npm run benchmark`). The benchmark runner and CI use a **Node-only baseline** instead (`benchmarks/synthetic_scroll.js`): it has no DOM, its report says so (`measures: "cpu-line-math-only"`) and it gives no frame-budget verdict. |
 | `poc-1b-canvas2d` | Canvas 2D + OffscreenCanvas | Web Sandboxed | End-to-end scroll frames. Emits stats only inside the Electron GUI (`electron . --benchmark`). |
 | `poc-1c-webgpu-atlas` | WebGPU + Texture Atlas | Web Sandboxed | **CPU encode only.** The timer stops right after `queue.submit()`, which is asynchronous, so the number is the cost of encoding the frame on the CPU, not of the GPU finishing it. Its report says so (`measures: "cpu-encode-only"`) and it must not be ranked against the end-to-end rows above. Emits stats only inside the Electron GUI + a WebGPU adapter. |
 | `poc-2a-textkit2` | TextKit 2 (NSTextView) | Native macOS | End-to-end scroll frames. macOS-only (Swift + TextKit 2). |
@@ -109,9 +109,10 @@ The runner writes `results/comparison.md`, `results/comparison.csv` and one
 `results/<poc-id>_stats.json` per PoC. It exits non-zero if any PoC you asked for
 produced no valid row; 2A and 2B only run on macOS.
 
-For 1A the runner uses the Node-only baseline, which has no DOM, yet lists it
-under the end-to-end frames. Don't compare that row with the others: to measure
-the Electron app, run `npm run benchmark` inside `poc-1a-web-dom`.
+For 1A the runner uses the Node-only baseline, which has no DOM and presents no
+frames, so its row goes in a section of its own. Don't compare it with the
+others: to measure the Electron app, run `npm run benchmark` inside
+`poc-1a-web-dom`.
 
 Not every report records the machine and the versions used (toolchain, Electron),
 so write them down next to any number you publish.
@@ -140,6 +141,7 @@ which the runner passes to each via the `BENCH_RESULTS_DIR` environment variable
 PoC **3B** is a CPU-side microbenchmark that deliberately does **not** report a
 frame-budget verdict (it measures Vello scene-build only); its row shows `n/a`
 for the drop rate so the table never implies a comparison it did not measure.
+The Node-only baseline of **1A** follows the same rule.
 PoC **3A**, by contrast, now runs a real offscreen GPU render per frame and
 **does** report a drop rate against the 8.33 ms budget — except on a GPU-less
 runner, where it writes a `gpu_available: false` report and no timing numbers.

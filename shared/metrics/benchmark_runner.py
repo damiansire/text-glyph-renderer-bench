@@ -53,7 +53,8 @@ TEST_FILE    = ROOT_DIR / "shared" / "test-data" / "test_100mb.txt"
 
 POCS = {
     "1a": {
-        "label": "PoC 1A — Web DOM (Electron)",
+        # The runner drives the Node-only path of 1A, never the Electron app.
+        "label": "PoC 1A — Node.js baseline (no DOM)",
         "cwd":   ROOT_DIR / "poc-1a-web-dom",
         "cmd":   ["node", "benchmarks/synthetic_scroll.js", str(TEST_FILE)],
         # Audit P1/P2: single canonical artifact named after the schema poc_id.
@@ -203,7 +204,8 @@ def extract_metrics(poc_id: str, data: dict) -> dict:
     microbenchmark that deliberately does NOT report a frame-budget verdict; it
     emits a `scene_build` block in µs. We normalise both into the same row,
     converting µs→ms, and leave drop_rate as 'n/a' for the microbenchmark so the
-    table never implies a frame-budget comparison it did not measure. The legacy
+    table never implies a frame-budget comparison it did not measure. The Node-only
+    baseline of 1A is a microbenchmark too, in a `line_math` block. The legacy
     3a `line_index_traversal` shape (pre-tgrb-4) is still accepted below for
     backward-compatibility with older reports.
     """
@@ -211,9 +213,25 @@ def extract_metrics(poc_id: str, data: dict) -> dict:
     category = POCS[poc_id]["category"]
 
     def us_to_ms(v):
-        return round(v / 1000.0, 3) if isinstance(v, (int, float)) else "?"
+        # 6 decimals of a ms = 1 ns: a 1A baseline iteration takes around 1 µs.
+        return round(v / 1000.0, 6) if isinstance(v, (int, float)) else "?"
 
-    # ── Rust microbenchmarks: µs blocks, no frame-budget verdict ──────────
+    # ── Microbenchmarks: µs blocks, no frame-budget verdict ───────────────
+    if "line_math" in data:  # 1a, Node-only baseline
+        mb = data["line_math"]
+        file_info = data.get("file", {})
+        return {
+            "poc_id": poc_id, "label": label, "category": category,
+            "measures": data.get("measures", "cpu-line-math-only"),
+            "line_count": file_info.get("line_count", "?"),
+            "load_ms": file_info.get("load_ms", "?"),
+            "total_frames": mb.get("total_iters", "?"),
+            "dropped_frames": "n/a", "drop_rate_pct": "n/a",
+            "p50_ms": us_to_ms(mb.get("p50_us")),
+            "p95_ms": us_to_ms(mb.get("p95_us")),
+            "p99_ms": us_to_ms(mb.get("p99_us")),
+            "budget_ms": 8.333,
+        }
     if "line_index_traversal" in data:  # 3a
         mb = data["line_index_traversal"]
         return {
@@ -288,6 +306,7 @@ _SEMANTICS_SECTIONS = {
     "cpu-line-index-traversal-only": (
         "CPU line-index traversal microbenchmark (no frames presented)"
     ),
+    "cpu-line-math-only": "CPU line math microbenchmark in Node (no DOM, no frames presented)",
 }
 
 
@@ -333,7 +352,11 @@ def write_markdown(rows: list[dict], out_path: Path, corpus: Path) -> None:
             "| " + " | ".join(["---"] * len(headers)) + " |",
         ]
         for r in section_rows:
-            def f(v): return f"{v:.2f}" if isinstance(v, float) else str(v)
+            def f(v):
+                if not isinstance(v, float):
+                    return str(v)
+                # Two decimals would print a sub-10 µs measurement as 0.00 ms.
+                return f"{v:.6f}" if 0 < v < 0.01 else f"{v:.2f}"
             lines.append(
                 f"| {r['label']} | {r['category']} | {f(r['load_ms'])} | "
                 f"{f(r['p50_ms'])} | {f(r['p95_ms'])} | {f(r['p99_ms'])} | "

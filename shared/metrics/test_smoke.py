@@ -88,7 +88,7 @@ def _write_report(name: str, payload: dict) -> Path:
 # fixtures for "what the contract must accept", the counterpart of the
 # bare-poc_id report the contract must reject.
 _END_TO_END = {
-    "poc_id": "1a-web-dom",
+    "poc_id": "1b-canvas2d",
     "file": {"line_count": 100, "load_ms": 3.2},
     "benchmark": {
         "total_frames": 200, "dropped_frames": 1, "drop_rate_pct": 0.5,
@@ -100,6 +100,12 @@ _SCENE_BUILD = {
     "measures": "cpu-scene-build-only",
     "file": {"line_count": 100, "load_ms": 1},
     "scene_build": {"total_iters": 50, "p50_us": 10, "p95_us": 20, "p99_us": 30},
+}
+_LINE_MATH = {
+    "poc_id": "1a-web-dom",
+    "measures": "cpu-line-math-only (viewport line lookup + string access in Node)",
+    "file": {"line_count": 100, "load_ms": 3.2},
+    "line_math": {"total_iters": 200, "p50_us": 0.3, "p95_us": 0.4, "p99_us": 1.2},
 }
 _NO_GPU = {
     "poc_id": "3a-rust-wgpu",
@@ -139,6 +145,7 @@ class SchemaContract(unittest.TestCase):
         for name, payload in (
             ("end-to-end", _END_TO_END),
             ("scene-build", _SCENE_BUILD),
+            ("line-math", _LINE_MATH),
             ("no-gpu", _NO_GPU),
         ):
             with self.subTest(shape=name):
@@ -187,8 +194,22 @@ class WebPocsSmoke(unittest.TestCase):
             check=True,
             capture_output=True,
         )
-        ok, msg = validate_report(_RESULTS / "1a-web-dom_stats.json", "1a-web-dom")
+        report = _RESULTS / "1a-web-dom_stats.json"
+        ok, msg = validate_report(report, "1a-web-dom")
         self.assertTrue(ok, msg)
+
+        # This path has no DOM: it must say so and give no frame-budget verdict,
+        # or the runner ranks it with the end-to-end frames.
+        import json
+
+        import benchmark_runner as br
+
+        row = br.extract_metrics("1a", json.loads(report.read_text(encoding="utf-8")))
+        self.assertTrue(row["measures"].startswith("cpu-line-math-only"), row["measures"])
+        self.assertNotIn("Undeclared", br.semantics_section(row["measures"]))
+        self.assertNotEqual(br.semantics_section(row["measures"]), br._END_TO_END_SECTION)
+        self.assertEqual(row["drop_rate_pct"], "n/a")
+        self.assertGreater(row["p99_ms"], 0)
 
     def test_1b_canvas2d_has_no_headless_stats_path(self) -> None:
         self.skipTest(
@@ -260,9 +281,10 @@ class ComparisonSemantics(unittest.TestCase):
             measures="cpu-encode-only (timer stops at queue.submit, no GPU completion wait)",
         )
         return [
-            br.extract_metrics("1a", _END_TO_END),
+            br.extract_metrics("1b", _END_TO_END),
             br.extract_metrics("1c", encode),
             br.extract_metrics("3b", _SCENE_BUILD),
+            br.extract_metrics("1a", _LINE_MATH),
         ]
 
     def test_extract_metrics_propagates_declared_measures(self) -> None:
@@ -270,6 +292,7 @@ class ComparisonSemantics(unittest.TestCase):
         self.assertEqual(rows[0]["measures"], "end-to-end-frame")
         self.assertTrue(rows[1]["measures"].startswith("cpu-encode-only"))
         self.assertEqual(rows[2]["measures"], "cpu-scene-build-only")
+        self.assertTrue(rows[3]["measures"].startswith("cpu-line-math-only"))
 
     def test_markdown_gives_each_semantics_its_own_section(self) -> None:
         import benchmark_runner as br
@@ -278,16 +301,28 @@ class ComparisonSemantics(unittest.TestCase):
         br.write_markdown(self._rows(), out, _CORPUS)
         text = out.read_text(encoding="utf-8")
         sections = text.split("\n## ")[1:]
-        self.assertEqual(len(sections), 3, f"expected 3 semantics sections in:\n{text}")
+        self.assertEqual(len(sections), 4, f"expected 4 semantics sections in:\n{text}")
         # The end-to-end section leads and holds ONLY the end-to-end row; the
-        # CPU-encode and scene-build rows live in their own tables.
+        # CPU-encode, scene-build and line-math rows live in their own tables.
         self.assertIn("End-to-end", sections[0])
-        self.assertIn("PoC 1A", sections[0])
+        self.assertIn("PoC 1B", sections[0])
+        self.assertNotIn("PoC 1A", sections[0])
         self.assertNotIn("PoC 1C", sections[0])
         self.assertNotIn("PoC 3B", sections[0])
         rest = "".join(sections[1:])
+        self.assertIn("PoC 1A", rest)
         self.assertIn("PoC 1C", rest)
         self.assertIn("PoC 3B", rest)
+
+    def test_markdown_does_not_round_a_sub_microsecond_row_to_zero(self) -> None:
+        import benchmark_runner as br
+
+        out = Path(_TMP.name) / "comparison-precision.md"  # type: ignore[union-attr]
+        br.write_markdown(self._rows(), out, _CORPUS)
+        lines = out.read_text(encoding="utf-8").splitlines()
+        row = next(line for line in lines if line.startswith("| PoC 1A"))
+        self.assertIn("| 0.000300 | 0.000400 | 0.001200 |", row)
+        self.assertNotIn("| 0.00 |", row)
 
     def test_markdown_header_declares_the_real_corpus_not_100mb(self) -> None:
         import benchmark_runner as br
