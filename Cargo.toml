@@ -47,7 +47,7 @@ memchr     = "2.7"
 wgpu       = { version = "22", features = ["metal"] }
 
 # Font / shaping
-rustybuzz    = "0.14"          # pure-Rust HarfBuzz port (no C dep)
+rustybuzz    = "0.20"          # pure-Rust HarfBuzz port (no C dep)
 ttf-parser   = "0.25"
 
 # Collections / cache
