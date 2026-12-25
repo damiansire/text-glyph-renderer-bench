@@ -15,6 +15,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The audit can go red with no commit: an advisory against a version already pinned on
+  # main is only seen when CI runs. Mondays at 09:17 in Japan (cron is in UTC). GitHub
+  # turns the schedule off after 60 days without activity in the repo; it is enabled
+  # again from the Actions tab.
+  schedule:
+    - cron: "17 0 * * 1"
+  workflow_dispatch:
 
 # Privilegio minimo: estos jobs solo compilan, testean y lintean; ninguno
 # necesita escribir en el repo. Sin este bloque el GITHUB_TOKEN hereda el
