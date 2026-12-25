@@ -9,28 +9,34 @@ updates:
     schedule:
       interval: weekly
 
+  # ttf-parser and rustybuzz move together: rustybuzz takes a `ttf_parser::Face`, so
+  # with different ttf-parser versions 3A does not compile. Two groups keep breaking
+  # bumps apart from the rest. For Cargo a 0.x minor (0.21 to 0.25) is already breaking.
   - package-ecosystem: cargo
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      shaping:
+        patterns: ["ttf-parser", "rustybuzz"]
+        update-types: ["minor", "patch"]
+      shaping-major:
+        patterns: ["ttf-parser", "rustybuzz"]
+        update-types: ["major"]
 
-  # Un entry por PoC Web: cada uno tiene su propio package.json + lockfile.
+  # One entry for the four web PoCs, so that Electron moves in all of them in a single
+  # PR: CI audits every folder, and a bump in only one leaves the others red.
+  # No `update-types` here: the group has one dependency, so a major cannot travel with
+  # anything else, and splitting a `group-by` group by level makes Dependabot skip one.
   - package-ecosystem: npm
-    directory: "/poc-1a-web-dom"
+    directories:
+      - "/poc-1a-web-dom"
+      - "/poc-1b-canvas2d"
+      - "/poc-1c-webgpu-atlas"
+      - "/poc-1d-webgpu-msdf"
     schedule:
       interval: weekly
-
-  - package-ecosystem: npm
-    directory: "/poc-1b-canvas2d"
-    schedule:
-      interval: weekly
-
-  - package-ecosystem: npm
-    directory: "/poc-1c-webgpu-atlas"
-    schedule:
-      interval: weekly
-
-  - package-ecosystem: npm
-    directory: "/poc-1d-webgpu-msdf"
-    schedule:
-      interval: weekly
+    groups:
+      electron:
+        group-by: dependency-name
+        patterns: ["electron"]
