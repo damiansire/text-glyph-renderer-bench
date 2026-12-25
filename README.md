@@ -6,6 +6,18 @@ Comparative monorepo of high-performance text rendering engines on macOS / Apple
 
 Empirically measure the performance ceiling of different stacks for massive text rendering (100 MB file, 120 Hz, 8.3 ms frame budget).
 
+## Results
+
+**No measured results are published yet.** No run has been committed to this
+repo (`results/` is gitignored), so it does not say which stack is faster.
+
+The timings in the docs are not measurements.
+[`docs/benchmarking.md`](docs/benchmarking.md) has a table of predictions per
+stack, and [`docs/macos-optimizations.md`](docs/macos-optimizations.md) splits the
+8.33 ms frame budget and estimates what WebGPU's extra copies cost.
+
+To produce a run, see [Run the benchmarks](#5-run-the-benchmarks).
+
 ## Architecture
 
 See [`docs/architecture.md`](docs/architecture.md) for the full design.
@@ -16,7 +28,7 @@ The stacks split into two groups: those that **emit stats** today (a
 schema-conforming `results/<poc-id>_stats.json`) and those that do **not yet**.
 Don't read the second group as part of any comparison.
 
-### Measured stacks (emit stats)
+### Stacks that emit stats
 
 | Folder | Stack | Category | What it measures |
 |--------|-------|----------|------------------|
@@ -32,7 +44,7 @@ Don't read the second group as part of any comparison.
 
 | Folder | Stack | Category | Status |
 |--------|-------|----------|--------|
-| `poc-1d-webgpu-msdf` | WebGPU + MSDF | Web Sandboxed | **Not implemented.** The shaders, `index.html` and loader exist, but the MSDF atlas (`assets/*.png` / `*.bin`) is generated offline and gitignored, so it never renders nor emits stats. The benchmark runner skips it explicitly. **Not counted** in the measured stacks. |
+| `poc-1d-webgpu-msdf` | WebGPU + MSDF | Web Sandboxed | **Not implemented.** The shaders, `index.html` and loader exist, but the MSDF atlas (`assets/*.png` / `*.bin`) is generated offline and gitignored, so it never renders nor emits stats. The benchmark runner skips it explicitly. **Not counted** among the stacks that emit stats. |
 
 ## Initial Setup
 
@@ -82,6 +94,28 @@ cd poc-1a-web-dom && npm install && npm start
 npm run benchmark
 ```
 
+### 5. Run the benchmarks
+
+```bash
+# From the monorepo root
+pip install jsonschema            # validates each report; without it every PoC fails
+(cd poc-1b-canvas2d && npm ci)    # same for each web PoC you want to run
+
+python3 shared/metrics/benchmark_runner.py              # every implemented PoC
+python3 shared/metrics/benchmark_runner.py --poc 3a 3b  # only these
+```
+
+The runner writes `results/comparison.md`, `results/comparison.csv` and one
+`results/<poc-id>_stats.json` per PoC. It exits non-zero if any PoC you asked for
+produced no valid row; 2A and 2B only run on macOS.
+
+For 1A the runner uses the Node-only baseline, which has no DOM, yet lists it
+under the end-to-end frames. Don't compare that row with the others: to measure
+the Electron app, run `npm run benchmark` inside `poc-1a-web-dom`.
+
+Not every report records the machine and the versions used (toolchain, Electron),
+so write them down next to any number you publish.
+
 ## System Requirements
 
 - macOS 14+ (Sonoma) · Apple Silicon (M1 or higher)
@@ -112,11 +146,12 @@ runner, where it writes a `gpu_available: false` report and no timing numbers.
 
 ## Statistical Methodology
 
-- **Hardware & single-machine caveat**: every number published in this README
-  was measured on a **single machine** (Apple Silicon, macOS 14+ — see System
-  Requirements). There is no multi-device sample and no averaging across
-  machines, so treat all comparisons as single-machine, single-configuration
-  and not a cross-hardware ranking. The cross-platform CI (`bench.yml`) runs the
+- **Hardware & single-machine caveat**: no result is published yet (see
+  [Results](#results)). The protocol is a **single machine** (Apple Silicon,
+  macOS 14+ — see System Requirements), with no multi-device sample and no
+  averaging across machines, so read any result published here as
+  single-machine, single-configuration and not a cross-hardware ranking.
+  The cross-platform CI (`bench.yml`) runs the
   Rust PoCs on hosted ubuntu/windows/macOS runners as a *compile-and-run sanity
   check only* — those runners often expose no GPU adapter (`gpu_available:
   false`), so their numbers are not publishable benchmark results.
