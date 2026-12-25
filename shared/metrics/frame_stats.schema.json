@@ -1,7 +1,7 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "BenchmarkReport",
-    "description": "Reporte AGREGADO que cada PoC escribe en results/<poc-id>_stats.json. Refleja lo que los PoCs realmente emiten: un objeto por corrida (no un registro por frame). Un reporte válido es EXACTAMENTE una de tres formas (ver `oneOf`): end-to-end contra el presupuesto de frame, microbench de construcción de escena (3b), o degradado sin GPU. Un `{\"poc_id\": ...}` pelado NO es un reporte válido: un bench 'corrió' solo si emitió métricas.",
+    "description": "Reporte AGREGADO que cada PoC escribe en results/<poc-id>_stats.json. Refleja lo que los PoCs realmente emiten: un objeto por corrida (no un registro por frame). Un reporte válido es EXACTAMENTE una de cuatro formas (ver `oneOf`): end-to-end contra el presupuesto de frame, microbench de construcción de escena (3b), microbench de cálculo de líneas (1a en Node, sin DOM), o degradado sin GPU. Un `{\"poc_id\": ...}` pelado NO es un reporte válido: un bench 'corrió' solo si emitió métricas.",
     "type": "object",
     "required": [
         "poc_id"
@@ -34,6 +34,19 @@
             "required": ["measures", "file", "scene_build"],
             "properties": {
                 "scene_build": {
+                    "required": ["total_iters", "p50_us", "p95_us", "p99_us"]
+                },
+                "file": {
+                    "required": ["line_count"]
+                }
+            }
+        },
+        {
+            "title": "line-math-microbench",
+            "description": "Node-only baseline of 1A (no DOM): viewport line lookup and string access on the CPU. No frame is presented, so there is no frame-budget verdict.",
+            "required": ["measures", "file", "line_math"],
+            "properties": {
+                "line_math": {
                     "required": ["total_iters", "p50_us", "p95_us", "p99_us"]
                 },
                 "file": {
@@ -108,6 +121,17 @@
         "scene_build": {
             "type": "object",
             "description": "Microbench de construcción de escena en CPU (3b). Los percentiles en µs son la fuente; los *_ms son conveniencia.",
+            "properties": {
+                "total_iters": { "type": "integer", "minimum": 0 },
+                "p50_us": { "type": "number", "minimum": 0 },
+                "p95_us": { "type": "number", "minimum": 0 },
+                "p99_us": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": true
+        },
+        "line_math": {
+            "type": "object",
+            "description": "CPU microbenchmark of the Node-only 1A baseline. Percentiles are in µs: an iteration takes around 1 µs.",
             "properties": {
                 "total_iters": { "type": "integer", "minimum": 0 },
                 "p50_us": { "type": "number", "minimum": 0 },

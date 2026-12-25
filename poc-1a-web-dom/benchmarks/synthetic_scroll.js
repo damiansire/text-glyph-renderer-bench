@@ -26,7 +26,6 @@ if (typeof window === 'undefined') {
     const SCROLL_PX_PER_FRAME = parseFloat(process.argv[3]) || 60;
     const FRAMES = parseInt(process.argv[4], 10) || 3600;
     const LINE_H = parseFloat(process.argv[5]) || 20;
-    const FRAME_BUDGET_US = 8333; // 1/120s in µs
 
     console.log(`PoC 1A — Node.js baseline (no DOM)`);
     console.log(`File: ${FILE_PATH}`);
@@ -52,7 +51,6 @@ if (typeof window === 'undefined') {
     const totalH = lines.length * LINE_H;
     let scrollY = 0;
     const frameTimes_ns = [];
-    let dropped = 0;
 
     for (let frame = 0; frame < FRAMES; frame++) {
         const fStart = process.hrtime.bigint();
@@ -73,34 +71,32 @@ if (typeof window === 'undefined') {
 
         const elapsed_ns = Number(process.hrtime.bigint() - fStart);
         frameTimes_ns.push(elapsed_ns);
-        if (elapsed_ns > FRAME_BUDGET_US * 1000) dropped++;
     }
 
     frameTimes_ns.sort((a, b) => a - b);
     const n = frameTimes_ns.length;
     // Guard n==0 and clamp the index so a tiny/empty sample does not produce
-    // `undefined`. Returns a NUMBER in ms (audit P6: no strings via toFixed).
+    // `undefined`. Returns a NUMBER (audit P6: no strings via toFixed), in µs:
+    // an iteration takes around 1 µs, which rounding to ms would lose.
     const round3 = (x) => Math.round(x * 1000) / 1000;
-    const p = (pct) =>
-        n === 0 ? 0 : round3(frameTimes_ns[Math.min(Math.floor(n * pct / 100), n - 1)] / 1e6);
+    const p_us = (pct) =>
+        n === 0 ? 0 : round3(frameTimes_ns[Math.min(Math.floor(n * pct / 100), n - 1)] / 1e3);
 
     const result = {
         // Audit P2: poc_id must be a value of the closed enum in
         // frame_stats.schema.json. The Node-only baseline reports under the
-        // canonical '1a-web-dom' id (the "no DOM" caveat lives in `meta`).
+        // canonical '1a-web-dom' id; `measures` tells it apart from the Electron run.
         poc_id: '1a-web-dom',
+        measures: 'cpu-line-math-only (viewport line lookup + string access in Node; no DOM, no frame presented)',
         meta: { note: 'Node.js only — no DOM, no Electron' },
         file: { line_count: lines.length, load_ms, split_ms },
-        benchmark: {
-            total_frames: n,
-            dropped_frames: dropped,
-            // Audit P6: emit NUMBERS (not strings) so every PoC is comparable
-            // and benchmark_runner.py formats them uniformly.
-            drop_rate_pct: n === 0 ? 0 : round3(dropped / n * 100),
-            p50_ms: p(50),
-            p95_ms: p(95),
-            p99_ms: p(99),
-            budget_ms: FRAME_BUDGET_US / 1000,
+        // Not a `benchmark` block: no frame is presented, so there is no
+        // frame-budget verdict to report (same rule as 3B's `scene_build`).
+        line_math: {
+            total_iters: n,
+            p50_us: p_us(50),
+            p95_us: p_us(95),
+            p99_us: p_us(99),
         },
     };
 
