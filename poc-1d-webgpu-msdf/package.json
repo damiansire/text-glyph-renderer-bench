@@ -15,7 +15,7 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "opentype.js": "^2.0.0",
+    "opentype.js": "^2.0.2",
     "pngjs": "^7.0.0"
   }
 }
