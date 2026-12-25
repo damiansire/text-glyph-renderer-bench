@@ -9,7 +9,7 @@
         "benchmark": "electron . --benchmark"
     },
     "dependencies": {
-        "electron": "^42.0.0"
+        "electron": "^45.8.2"
     },
     "license": "MIT"
 }
