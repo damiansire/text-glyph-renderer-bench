@@ -51,7 +51,7 @@ rustybuzz    = "0.14"          # pure-Rust HarfBuzz port (no C dep)
 ttf-parser   = "0.21"
 
 # Collections / cache
-lru        = "0.12"
+lru        = "0.19"
 
 # Serialization
 serde_json = "1"
