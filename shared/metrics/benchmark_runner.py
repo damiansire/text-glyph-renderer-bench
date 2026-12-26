@@ -363,13 +363,13 @@ def write_markdown(rows: list[dict], out_path: Path, corpus: Path) -> None:
                 f"{r['dropped_frames']} | {f(r['drop_rate_pct'])} |"
             )
     lines += ["", "> Budget: 8.33 ms · Dropped = frames > budget (end-to-end section only)"]
-    out_path.write_text("\n".join(lines))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def write_csv(rows: list[dict], out_path: Path) -> None:
     if not rows:
         return
-    with open(out_path, "w", newline="") as f:
+    with open(out_path, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
