@@ -324,6 +324,36 @@ class ComparisonSemantics(unittest.TestCase):
         self.assertIn("| 0.000300 | 0.000400 | 0.001200 |", row)
         self.assertNotIn("| 0.00 |", row)
 
+    def test_comparison_files_are_utf8_on_every_system(self) -> None:
+        # The labels carry an em dash, which the default encoding of some Windows
+        # machines cannot write. The child turns any text file opened without an
+        # explicit encoding into an error, so the bug shows on every system.
+        import json
+
+        setup = (
+            "import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+            "import benchmark_runner as br; "
+            "rows, out, corpus = json.loads(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]); "
+        )
+        for name, call in (
+            ("comparison-utf8.csv", "br.write_csv(rows, out)"),
+            ("comparison-utf8.md", "br.write_markdown(rows, out, corpus)"),
+        ):
+            with self.subTest(file=name):
+                out = Path(_TMP.name) / name  # type: ignore[union-attr]
+                child = subprocess.run(
+                    [
+                        sys.executable, "-X", "warn_default_encoding",
+                        "-W", "error::EncodingWarning", "-c", setup + call,
+                        str(Path(__file__).parent), json.dumps(self._rows()), str(out), str(_CORPUS),
+                    ],
+                    capture_output=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+                self.assertEqual(child.returncode, 0, child.stderr)
+                self.assertIn("PoC 1B — Canvas 2D", out.read_bytes().decode("utf-8"))
+
     def test_markdown_header_declares_the_real_corpus_not_100mb(self) -> None:
         import benchmark_runner as br
 
