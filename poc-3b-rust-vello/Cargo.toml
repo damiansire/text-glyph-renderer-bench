@@ -37,7 +37,7 @@ serde_json = { workspace = true }
 skrifa     = "0.19"
 
 [dev-dependencies]
-font-test-data = "0.4.1"
+font-test-data = "0.10.2"
 
 [lints]
 workspace = true
