@@ -44,7 +44,7 @@ memmap2    = "0.9"
 memchr     = "2.7"
 
 # GPU backends
-wgpu       = { version = "22", features = ["metal"] }
+wgpu       = { version = "28", features = ["metal"] }
 
 # Font / shaping
 rustybuzz    = "0.14"          # pure-Rust HarfBuzz port (no C dep)
